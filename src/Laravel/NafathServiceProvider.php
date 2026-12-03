@@ -162,8 +162,8 @@ final class NafathServiceProvider extends ServiceProvider
         $http = (array) $this->configRepo($app)->get('nafath.http', []);
 
         return new Client([
-            'timeout' => $http['timeout'] ?? 15,
-            'connect_timeout' => $http['connect_timeout'] ?? 5,
+            'timeout' => is_numeric($http['timeout'] ?? null) ? (float) $http['timeout'] : 15.0,
+            'connect_timeout' => is_numeric($http['connect_timeout'] ?? null) ? (float) $http['connect_timeout'] : 5.0,
             'http_errors' => false,
         ]);
     }

@@ -63,7 +63,9 @@ final class EloquentTransactionRepository implements TransactionRepository
                 'raw_response' => Redactor::redact($tx->raw, $redactKeys),
             ]);
         } catch (QueryException $e) {
-            if (! in_array((string) ($e->errorInfo[0] ?? ''), ['23000', '23505'], true)) {
+            $state = $e->errorInfo[0] ?? null;
+
+            if (! is_scalar($state) || ! in_array((string) $state, ['23000', '23505'], true)) {
                 throw $e;
             }
 

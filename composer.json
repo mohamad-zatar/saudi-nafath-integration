@@ -46,7 +46,7 @@
         "nyholm/psr7": "^1.8",
         "orchestra/testbench": "^10.0 || ^11.0",
         "pestphp/pest": "^3.0 || ^4.0",
-        "phpstan/phpstan": "^1.11",
+        "phpstan/phpstan": "^2.1",
         "symfony/http-client": "^6.0 || ^7.0"
     },
     "suggest": {

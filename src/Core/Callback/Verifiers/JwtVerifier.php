@@ -29,7 +29,7 @@ final class JwtVerifier implements CallbackVerifier
 {
     private const ASYMMETRIC = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES256K', 'EdDSA'];
 
-    public function verify(CallbackRequest $request, array $config): ?array
+    public function verify(CallbackRequest $request, array $config): array
     {
         if (! class_exists(JWT::class)) {
             throw new ConfigurationException('Verifying callback tokens requires firebase/php-jwt: composer require firebase/php-jwt');

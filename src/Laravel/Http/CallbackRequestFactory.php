@@ -24,10 +24,24 @@ final class CallbackRequestFactory
 
         return new CallbackRequest(
             method: $request->getMethod(),
-            query: $request->query->all(),
+            query: self::stringKeys($request->query->all()),
             headers: $headers,
             rawBody: $request->getContent(),
             ip: (string) ($request->ip() ?? ''),
         );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private static function stringKeys(array $values): array
+    {
+        $out = [];
+        foreach ($values as $key => $value) {
+            $out[(string) $key] = $value;
+        }
+
+        return $out;
     }
 }
