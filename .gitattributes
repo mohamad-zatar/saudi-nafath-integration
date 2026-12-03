@@ -1,2 +1,15 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Keep the production install lean — dev-only paths are excluded from the dist archive.
+/.github            export-ignore
+/docs               export-ignore
+/tests              export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/.editorconfig      export-ignore
+/phpunit.xml        export-ignore
+/phpstan.neon       export-ignore
+/pint.json          export-ignore
+/CONTRIBUTING.md    export-ignore
+/CHANGELOG.md       export-ignore
+/UPGRADING.md       export-ignore
+
+* text=auto eol=lf

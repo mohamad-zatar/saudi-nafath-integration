@@ -1,121 +1,159 @@
-# Laravel Nafath Integration Package
+# Saudi Nafath Integration
 
-This Laravel package provides an integration with the Saudi Nafath authentication system. It allows you to easily manage user authentication via Nafath and handle verification callbacks.
+<p align="center">
+  <strong>A PHP SDK and Laravel bridge for Nafath (نفاذ) identity verification.</strong><br>
+  One API across TCC, azakaw and the Elm route, with signed-callback verification built in.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/mohamad-zatar/saudi-nafath-integration/actions/workflows/tests.yml"><img src="https://github.com/mohamad-zatar/saudi-nafath-integration/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://packagist.org/packages/mohamad-zatar/saudi-nafath-integration"><img src="https://img.shields.io/packagist/v/mohamad-zatar/saudi-nafath-integration.svg" alt="Latest Version"></a>
+  <a href="https://packagist.org/packages/mohamad-zatar/saudi-nafath-integration"><img src="https://img.shields.io/packagist/php-v/mohamad-zatar/saudi-nafath-integration.svg" alt="PHP Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
+</p>
 
-- Send authentication requests to Nafath.
-- Handle verification callbacks and update user statuses.
-- Dispatch events for custom handling of verification success and rejection.
+<p align="center"><a href="README.ar.md">العربية</a> · <a href="docs/README.md">Documentation</a></p>
+
+> [!NOTE]
+> This is an independent open-source project. It is not affiliated with, endorsed by, or supported by the National Information Center (NIC), SDAIA, Elm, TCC, azakaw, or any other provider. Nafath is a trademark of its respective owner. You need your own agreement and credentials with a provider; see [Getting credentials](docs/getting-credentials.md).
+
+## Why this package
+
+There is no single public Nafath API. Service providers reach Nafath through the Elm route or through an aggregator, and each one differs in endpoints, error codes, status words and, most importantly, in how its callbacks must be authenticated. Getting that last part wrong lets anyone who can reach your callback URL fake a successful verification.
+
+This package gives you one interface for all of them and makes the secure path the only path:
+
+- **One API, several providers.** `tcc`, `azakaw`, `elm` and a `fake` driver for tests. Switching provider is a configuration change.
+- **Callbacks that cannot be forged.** Each driver declares the checks its callbacks need. For TCC that is the echoed API key **and** an RS256 signature, bound to the person, service and transaction. Configuration can add checks but never remove them. There is no "skip verification" switch.
+- **Correct timeouts.** Providers such as TCC send nothing when a request times out, so the SDK records a server-side deadline from each service's window and expires transactions itself.
+- **Typed provider errors.** "A request is already active", "too many requests" and other gateway codes become a `ProviderException` you can act on, including errors that arrive with HTTP 200.
+- **PDPL-aware storage.** National IDs are stored as a keyed hash, the ID itself only encrypted and only when a provider needs it, and identity data is never persisted.
+- **Framework-agnostic core.** `MohamadZatar\Nafath\Core` depends only on PSR interfaces. The Laravel bridge adds a facade, migration, callback route, events, scheduled jobs and Artisan commands.
+
+## Provider support
+
+| Driver | Status | Outcome delivered by | Callback authentication | Identity data |
+|---|---|---|---|---|
+| `tcc` | Stable | Signed callback | API key + RS256 signature + binding | In the callback (OpenBankAccount) |
+| `azakaw` | Stable | Callback, confirmed by polling | Webhook key; outcome re-read from the API | Details endpoint |
+| `elm` | Experimental | Callback, confirmed by polling | Outcome re-read from the API | Info endpoint |
+| `fake` | For tests | Scripted | None (refused in production) | Scripted |
+
+See [Providers](docs/providers/README.md) for details and how to choose.
+
+## Requirements
+
+- PHP 8.2 or later
+- Laravel 12 or 13 for the bridge (the core needs no framework)
+- A Nafath service-provider agreement and credentials with one of the providers
+- An outbound IP address allowlisted by your provider; gateways are IP-restricted and are often reachable only from servers in Saudi Arabia
 
 ## Installation
 
-### 1. Install the Package
+```bash
+composer require mohamad-zatar/saudi-nafath-integration
+```
 
-You can install the package via Composer. Run the following command in your Laravel project:
+Publish the configuration and the migration, then migrate:
 
 ```bash
-composer require mohamad-zatar/nafath
-```
-### 2. Publish the Configuration
-Publish the package configuration file to customize it according to your needs:
-
-```bash
-php artisan vendor:publish --provider="MohamadZatar\Nafath\NafathServiceProvider"
-```
-
-This will create a nafath.php configuration file in your config directory.
-
-## Configuration
-
-### 1. Add Configuration
-In the config/nafath.php file, set your Nafath API URL base and API key:
-
-```php
-return [
-    'NAFATH_URL_BASE' => env('NAFATH_URL_BASE', 'your-subdomain'),
-    'NAFATH_API_KEY' => env('NAFATH_API_KEY', 'your-api-key'),
-];
-```
-Add these values to your .env file:
-
-```php
-NAFATH_URL_BASE=your-subdomain
-NAFATH_API_KEY=your-api-key
-```
-
-### 2. Migration
-Publish the migration for the nafath_logins table:
-
-```bash
+php artisan vendor:publish --tag=nafath-config
+php artisan vendor:publish --tag=nafath-migrations
 php artisan migrate
 ```
-## Usage
 
-### 1. Sending Login Requests
-To send a login request to Nafath, use the NafathController provided by the package. You can use this controller to handle authentication requests.
+## Quick start (Laravel, TCC)
 
-### 2. Handling Callbacks
-Handle the callback from Nafath by defining the callback URL in your Nafath dashboard and configuring it to point to your application endpoint. The endpoint should be handled by the nafathPostCallback method in NafathController.
+**1. Configure** your credentials in `.env`:
 
-### 3. Event Handling
-The package dispatches two events that you can listen to in your application:
-
-- MohamadZatar\Nafath\Events\VerificationVerified
-- MohamadZatar\Nafath\Events\VerificationRejected
-
-#### Define Listeners
-Create listeners for these events in your Laravel application:
-```php
-// app/Listeners/HandleVerificationVerified.php
-namespace App\Listeners;
-
-use MohamadZatar\Nafath\Events\VerificationVerified;
-
-class HandleVerificationVerified
-{
-    public function handle(VerificationVerified $event)
-    {
-        // Custom logic for verification success
-    }
-}
-
-// app/Listeners/HandleVerificationRejected.php
-namespace App\Listeners;
-
-use MohamadZatar\Nafath\Events\VerificationRejected;
-
-class HandleVerificationRejected
-{
-    public function handle(VerificationRejected $event)
-    {
-        // Custom logic for verification rejection
-    }
-}
+```dotenv
+NAFATH_DRIVER=tcc
+NAFATH_TCC_ENV=preproduction
+NAFATH_TCC_API_KEY=your-outbound-api-key
+NAFATH_TCC_CALLBACK_API_KEY=the-key-tcc-echoes-in-callbacks
+NAFATH_TCC_PUBLIC_KEY_PATH=/secure/path/tcc-callback-public.pem
+NAFATH_TCC_JWT_ISSUER=issuer-value-from-your-provider
+NAFATH_TCC_JWT_AUDIENCE=audience-value-from-your-provider
+NAFATH_ROUTES_ENABLED=true
+NAFATH_HASH_KEY=a-long-random-secret
 ```
 
-#### Register Event Listeners
+Register `https://your-domain.example/nafath/callback/tcc` as your callback URL with TCC, then check the setup:
 
-Add your listeners to the EventServiceProvider:
+```bash
+php artisan nafath:doctor
+```
 
-
+**2. Start a verification** and show the number to the user:
 
 ```php
-// app/Providers/EventServiceProvider.php
-protected $listen = [
-    VerificationVerified::class => [
-        HandleVerificationVerified::class,
-    ],
-    VerificationRejected::class => [
-        HandleVerificationRejected::class,
-    ],
-];
+use MohamadZatar\Nafath\Core\Dto\NafathRequest;
+use MohamadZatar\Nafath\Core\Exception\ProviderException;
+use MohamadZatar\Nafath\Laravel\Facades\Nafath;
+
+try {
+    $tx = Nafath::start(
+        new NafathRequest($request->input('national_id'), 'Login', $request->ip()),
+        subjectType: $user->getMorphClass(),
+        subjectId: $user->getKey(),
+    );
+} catch (ProviderException $e) {
+    // e.g. $e->error === ProviderError::ActiveTransaction: a request is already pending.
+}
+
+return response()->json([
+    'trans_id' => $tx->transId,
+    'random' => $tx->random,          // the user picks this number in the Nafath app
+    'expires_at' => $tx->expiresAt?->format(DATE_ATOM),
+]);
 ```
+
+**3. React to the outcome.** The callback route verifies the callback and fires exactly one event:
+
+```php
+use Illuminate\Support\Facades\Event;
+use MohamadZatar\Nafath\Laravel\Events\NafathVerificationCompleted;
+
+Event::listen(function (NafathVerificationCompleted $event) {
+    $user = $event->transaction->subject;   // the model you passed to start()
+    $user->markIdentityVerified();          // your own logic
+});
+```
+
+`NafathVerificationRejected`, `NafathVerificationExpired` and `NafathVerificationErrored` cover the other outcomes.
+
+**4. Run the scheduler.** It expires unanswered requests every minute and prunes old records daily:
+
+```bash
+php artisan schedule:work   # or your usual cron entry for schedule:run
+```
+
+To show progress in your UI, read the recorded state with `Nafath::find($transId)?->effectiveStatus()`.
+
+## Documentation
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | Installation, first flow, usage without Laravel |
+| [Getting credentials](docs/getting-credentials.md) | How onboarding with a provider works |
+| [Concepts](docs/concepts.md) | Transactions, the random number, services and windows |
+| [Configuration](docs/configuration.md) | Every option and environment variable |
+| [Callbacks and security](docs/callbacks-and-security.md) | How callbacks are authenticated and why |
+| [Errors](docs/errors.md) | Exceptions and provider error codes |
+| [Data protection](docs/data-protection.md) | What is stored, retention and erasure |
+| [Testing](docs/testing.md) | The fake driver and testing signed callbacks |
+| [Extending](docs/extending.md) | Writing a driver for another provider |
+| [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
+| [Recipes](docs/README.md#recipes) | Log in with Nafath, KYC, multiple environments |
+
 ## Contributing
-Contributions are welcome! Please submit a pull request or create an issue for any bugs or feature requests.
+
+Contributions are welcome, especially drivers for other providers. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## Security
+
+Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](https://choosealicense.com/licenses/mit/)
-## Contact
-For any questions or support, please contact Mohamad Zatar at lokasees@gmail.com.
+Released under the [MIT License](LICENSE).
